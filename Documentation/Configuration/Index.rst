@@ -74,6 +74,11 @@ is delivered or cancelled. Give DigitalTolk this URL. The extension checks the
 signature with the connection key. Without callbacks, the sync polls every
 open package at the poll interval.
 
+If DigitalTolk delivers a corrected translation, the callback reopens the
+package, and the next sync downloads the language again. Without callbacks,
+only ``dttms:sync --poll-all`` finds a corrected delivery, and only while the
+package is open.
+
 Test the connection
 ===================
 

@@ -30,4 +30,17 @@ final class PackageStateTest extends TestCase
         self::assertSame('queued', PackageState::afterLanguages('queued', ['cancelled']));
         self::assertSame('failed', PackageState::afterLanguages('failed', ['collected']));
     }
+
+    public function testAReadyCallbackReopensADonePackage(): void
+    {
+        self::assertSame('sent', PackageState::afterCallback('done', 'translation.ready'));
+    }
+
+    public function testOtherCallbacksKeepThePackageState(): void
+    {
+        self::assertSame('done', PackageState::afterCallback('done', 'translation.cancelled'));
+        self::assertSame('sent', PackageState::afterCallback('sent', 'translation.ready'));
+        self::assertSame('cancelled', PackageState::afterCallback('cancelled', 'translation.ready'));
+        self::assertSame('failed', PackageState::afterCallback('failed', 'translation.ready'));
+    }
 }

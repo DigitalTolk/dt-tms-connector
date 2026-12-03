@@ -123,6 +123,17 @@ final class AdapterClientTest extends TestCase
         self::assertSame(['target_languages' => ['en'], 'items' => [['id' => 'pages:2']]], json_decode((string)$request->getBody(), true));
     }
 
+    public function testImportedNamesTheDeliveryItImported(): void
+    {
+        $client = $this->client([self::success(200, ['imported' => true]), self::success(200, ['imported' => true])]);
+
+        $client->imported('send 17', 'en', 'event 2');
+        $client->imported('send-17', 'fr', '');
+
+        self::assertStringEndsWith('/cms/packages/send%2017/languages/en/imported?delivery_id=event%202', (string)$this->history[0]['request']->getUri());
+        self::assertStringEndsWith('/cms/packages/send-17/languages/fr/imported', (string)$this->history[1]['request']->getUri());
+    }
+
     public function testRetriesBusyAnswersAndNetworkErrors(): void
     {
         $client = $this->client([

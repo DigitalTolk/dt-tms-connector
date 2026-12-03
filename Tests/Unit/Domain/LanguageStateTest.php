@@ -45,4 +45,52 @@ final class LanguageStateTest extends TestCase
         self::assertFalse(LanguageState::isPolled('collected'));
         self::assertFalse(LanguageState::isPolled('cancelled'));
     }
+
+    public static function newDeliveries(): array
+    {
+        return [
+            'a collected language is ready again' => ['collected', 'ready', 'ready'],
+            'a downloaded language takes the new files' => ['downloaded', 'ready', 'ready'],
+            'an import request takes the new files' => ['import_requested', 'ready', 'ready'],
+            'an imported language takes the new files' => ['imported', 'ready', 'ready'],
+            'a waiting language follows the adapter' => ['in_translation', 'ready', 'ready'],
+            'a cancelled language stays cancelled' => ['cancelled', 'ready', 'cancelled'],
+            'a new delivery that is not ready yet changes nothing' => ['collected', 'in_translation', 'collected'],
+        ];
+    }
+
+    #[DataProvider('newDeliveries')]
+    public function testAfterRemoteWithANewDelivery(string $local, string $remote, string $expected): void
+    {
+        self::assertSame($expected, LanguageState::afterRemote($local, $remote, true));
+    }
+
+    public static function deliveryIds(): array
+    {
+        return [
+            'another delivery id' => ['downloaded', 'evt-1', 'evt-2', true],
+            'the same delivery id' => ['downloaded', 'evt-1', 'evt-1', false],
+            'an adapter without delivery ids' => ['collected', 'evt-1', '', false],
+            'a first delivery' => ['in_translation', '', 'evt-1', false],
+            'a downloaded row from before the upgrade' => ['downloaded', '', 'evt-1', false],
+            'an import request from before the upgrade' => ['import_requested', '', 'evt-1', false],
+            'an unreported import from before the upgrade' => ['imported', '', 'evt-1', false],
+            'a collected row from before the upgrade' => ['collected', '', 'evt-1', true],
+        ];
+    }
+
+    #[DataProvider('deliveryIds')]
+    public function testIsNewDelivery(string $local, string $localId, string $remoteId, bool $expected): void
+    {
+        self::assertSame($expected, LanguageState::isNewDelivery($local, $localId, $remoteId));
+    }
+
+    public function testACallbackAlsoPollsLanguagesThatTheSiteHolds(): void
+    {
+        foreach (['in_translation', 'downloaded', 'import_requested', 'imported', 'collected'] as $state) {
+            self::assertTrue(LanguageState::isPolled($state, true), $state);
+        }
+        self::assertFalse(LanguageState::isPolled('cancelled', true));
+        self::assertFalse(LanguageState::isPolled('failed', true));
+    }
 }

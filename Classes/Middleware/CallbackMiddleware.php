@@ -6,6 +6,7 @@ namespace DigitalTolk\TmsConnector\Middleware;
 
 use DigitalTolk\TmsConnector\Api\CallbackSignature;
 use DigitalTolk\TmsConnector\Domain\PackageRepository;
+use DigitalTolk\TmsConnector\Domain\PackageState;
 use DigitalTolk\TmsConnector\Service\SettingsProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -41,7 +42,12 @@ final class CallbackMiddleware implements MiddlewareInterface
         if ($package === null) {
             return new JsonResponse(['error' => 'unknown package'], 404);
         }
-        $this->packages->updatePackage((int)$package['uid'], ['needs_poll' => 1]);
+        $uid = (int)$package['uid'];
+        $this->packages->requestPoll($uid);
+        $reopened = PackageState::afterCallback(PackageState::DONE, (string)($event['event'] ?? ''));
+        if ($reopened !== PackageState::DONE) {
+            $this->packages->transition($uid, PackageState::DONE, ['state' => $reopened]);
+        }
 
         return new JsonResponse(['accepted' => true], 202);
     }

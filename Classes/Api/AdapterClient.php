@@ -58,9 +58,10 @@ final class AdapterClient
         return $this->call('GET', 'packages/' . rawurlencode($reference))['package'] ?? [];
     }
 
-    public function imported(string $reference, string $language): void
+    public function imported(string $reference, string $language, string $deliveryId): void
     {
-        $this->call('POST', 'packages/' . rawurlencode($reference) . '/languages/' . rawurlencode($language) . '/imported', []);
+        $query = $deliveryId !== '' ? '?delivery_id=' . rawurlencode($deliveryId) : '';
+        $this->call('POST', 'packages/' . rawurlencode($reference) . '/languages/' . rawurlencode($language) . '/imported' . $query, []);
     }
 
     public function cancel(string $reference): void

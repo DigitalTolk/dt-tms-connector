@@ -13,6 +13,8 @@ final class PackageState
     public const CANCELLED = 'cancelled';
     public const FAILED = 'failed';
 
+    public const READY_CALLBACK = 'translation.ready';
+
     public static function afterLanguages(string $current, array $languageStates): string
     {
         if ($current !== self::SENT || $languageStates === []) {
@@ -30,5 +32,10 @@ final class PackageState
         }
 
         return self::CANCELLED;
+    }
+
+    public static function afterCallback(string $current, string $event): string
+    {
+        return $current === self::DONE && $event === self::READY_CALLBACK ? self::SENT : $current;
     }
 }
