@@ -39,6 +39,7 @@ CREATE TABLE tx_dttmsconnector_language (
     language_code varchar(16) DEFAULT '' NOT NULL,
     state varchar(32) DEFAULT '' NOT NULL,
     translation_xml mediumtext,
+    delivery_id varchar(64) DEFAULT '' NOT NULL,
     error text,
     import_requested_by int(11) unsigned DEFAULT '0' NOT NULL,
     imported_at int(11) unsigned DEFAULT '0' NOT NULL,

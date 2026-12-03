@@ -19,12 +19,16 @@ final class LanguageState
     public const FAILED = 'failed';
 
     private const FOLLOWS_REMOTE = [self::QUEUED, self::WAITING, self::IN_REVIEW, self::IN_TRANSLATION, self::READY];
+    private const HELD_BY_SITE = [self::DOWNLOADED, self::IMPORT_REQUESTED, self::IMPORTED, self::COLLECTED];
     private const REMOTE = [self::WAITING, self::IN_REVIEW, self::IN_TRANSLATION, self::READY, self::COLLECTED, self::CANCELLED, self::FAILED];
 
-    public static function afterRemote(string $local, string $remote): string
+    public static function afterRemote(string $local, string $remote, bool $newDelivery = false): string
     {
         if (!in_array($remote, self::REMOTE, true)) {
             return $local;
+        }
+        if ($newDelivery && $remote === self::READY && in_array($local, self::HELD_BY_SITE, true)) {
+            return self::READY;
         }
         if (in_array($local, self::FOLLOWS_REMOTE, true)) {
             return $remote;
@@ -36,9 +40,15 @@ final class LanguageState
         return $local;
     }
 
-    public static function isPolled(string $state): bool
+    public static function isNewDelivery(string $local, string $localId, string $remoteId): bool
     {
-        return in_array($state, [...self::FOLLOWS_REMOTE, self::IMPORTED], true);
+        return $remoteId !== '' && $remoteId !== $localId && ($localId !== '' || $local === self::COLLECTED);
+    }
+
+    public static function isPolled(string $state, bool $includeHeld = false): bool
+    {
+        return in_array($state, [...self::FOLLOWS_REMOTE, self::IMPORTED], true)
+            || ($includeHeld && in_array($state, self::HELD_BY_SITE, true));
     }
 
     public static function isOpen(string $state): bool

@@ -117,13 +117,16 @@ final class SyncService
         $due = time() - $settings->pollMinutes * 60;
         foreach ($this->packages->packagesInState(PackageState::SENT) as $package) {
             $uid = (int)$package['uid'];
+            $seen = (int)$package['needs_poll'];
             $languages = $this->packages->languages($uid);
-            $polled = array_filter($languages, static fn (array $l): bool => LanguageState::isPolled((string)$l['state']));
+            $includeHeld = $pollAll || $seen > 0;
+            $polled = array_filter($languages, static fn (array $l): bool => LanguageState::isPolled((string)$l['state'], $includeHeld));
             if ($polled === []) {
-                $this->closeIfDone($package);
+                $this->packages->clearPollRequest($uid, $seen);
+                $this->closeIfDone($uid);
                 continue;
             }
-            if (!$pollAll && !(int)$package['needs_poll'] && (int)$package['polled_at'] > $due) {
+            if (!$pollAll && $seen === 0 && (int)$package['polled_at'] > $due) {
                 continue;
             }
             try {
@@ -136,14 +139,14 @@ final class SyncService
                     'remote_state' => (string)($status['state'] ?? ''),
                     'review_reasons' => json_encode($status['review_reasons'] ?? [], JSON_UNESCAPED_UNICODE),
                     'polled_at' => time(),
-                    'needs_poll' => 0,
                     'error' => '',
                 ]);
+                $this->packages->clearPollRequest($uid, $seen);
             } catch (\Throwable $e) {
                 $this->packages->updatePackage($uid, ['error' => $e->getMessage(), 'polled_at' => time()]);
                 $this->log[] = sprintf('%s: status failed: %s', $package['reference'], $e->getMessage());
             }
-            $this->closeIfDone((array)$this->packages->package($uid));
+            $this->closeIfDone($uid);
         }
     }
 
@@ -152,7 +155,12 @@ final class SyncService
         if ($remote === null) {
             return;
         }
-        $state = LanguageState::afterRemote((string)$language['state'], (string)($remote['state'] ?? ''));
+        $deliveryId = (string)($remote['delivery_id'] ?? '');
+        $newDelivery = LanguageState::isNewDelivery((string)$language['state'], (string)$language['delivery_id'], $deliveryId);
+        if (!$newDelivery && !LanguageState::isPolled((string)$language['state'])) {
+            return;
+        }
+        $state = LanguageState::afterRemote((string)$language['state'], (string)($remote['state'] ?? ''), $newDelivery);
         $fields = ['state' => $state, 'error' => (string)($remote['error'] ?? '')];
         if ($state === LanguageState::READY) {
             $file = null;
@@ -166,6 +174,7 @@ final class SyncService
                 $fields['error'] = 'The delivery has no XML file.';
             } else {
                 $fields['translation_xml'] = $client->download((string)$file['url']);
+                $fields['delivery_id'] = $deliveryId;
                 $fields['state'] = (int)$package['workspace_id'] > 0 ? LanguageState::IMPORT_REQUESTED : LanguageState::DOWNLOADED;
             }
         }
@@ -200,13 +209,13 @@ final class SyncService
         foreach ($this->packages->languagesInState(LanguageState::IMPORTED) as $language) {
             $package = (array)$this->packages->package((int)$language['package']);
             try {
-                $client->imported((string)$package['reference'], (string)$language['language_code']);
+                $client->imported((string)$package['reference'], (string)$language['language_code'], (string)$language['delivery_id']);
                 $this->packages->updateLanguage((int)$language['uid'], ['state' => LanguageState::COLLECTED, 'error' => '']);
                 $this->log[] = sprintf('%s/%s: reported as imported.', $package['reference'], $language['language_code']);
             } catch (\Throwable $e) {
                 $this->packages->updateLanguage((int)$language['uid'], ['error' => 'Report failed: ' . $e->getMessage()]);
             }
-            $this->closeIfDone($package);
+            $this->closeIfDone((int)$language['package']);
         }
     }
 
@@ -215,14 +224,11 @@ final class SyncService
         return $e instanceof AdapterException && ($e->statusCode === 0 || $e->statusCode === 429 || $e->statusCode >= 500);
     }
 
-    private function closeIfDone(array $package): void
+    private function closeIfDone(int $uid): void
     {
-        if ($package === []) {
-            return;
-        }
-        $state = PackageState::afterLanguages((string)$package['state'], array_column($this->packages->languages((int)$package['uid']), 'state'));
-        if ($state !== $package['state']) {
-            $this->packages->updatePackage((int)$package['uid'], ['state' => $state]);
+        $state = PackageState::afterLanguages(PackageState::SENT, array_column($this->packages->languages($uid), 'state'));
+        if ($state !== PackageState::SENT) {
+            $this->packages->closeSent($uid, $state);
         }
     }
 }

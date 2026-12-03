@@ -133,6 +133,29 @@ final class PackageRepository
             ->update(self::PACKAGES, $fields + ['tstamp' => time()], ['uid' => $uid, 'state' => $from]) > 0;
     }
 
+    public function requestPoll(int $uid): void
+    {
+        $qb = $this->connectionPool->getQueryBuilderForTable(self::PACKAGES);
+        $column = $qb->quoteIdentifier('needs_poll');
+        $qb->update(self::PACKAGES)
+            ->set('needs_poll', sprintf('CASE WHEN %1$s >= 200 THEN 1 ELSE %1$s + 1 END', $column), false)
+            ->set('tstamp', time())
+            ->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid, Connection::PARAM_INT)))
+            ->executeStatement();
+    }
+
+    public function clearPollRequest(int $uid, int $seen): void
+    {
+        $this->connectionPool->getConnectionForTable(self::PACKAGES)
+            ->update(self::PACKAGES, ['needs_poll' => 0], ['uid' => $uid, 'needs_poll' => $seen]);
+    }
+
+    public function closeSent(int $uid, string $state): bool
+    {
+        return $this->connectionPool->getConnectionForTable(self::PACKAGES)
+            ->update(self::PACKAGES, ['state' => $state, 'tstamp' => time()], ['uid' => $uid, 'state' => PackageState::SENT, 'needs_poll' => 0]) > 0;
+    }
+
     public function updateLanguage(int $uid, array $fields): void
     {
         $this->connectionPool->getConnectionForTable(self::LANGUAGES)->update(self::LANGUAGES, $fields + ['tstamp' => time()], ['uid' => $uid]);

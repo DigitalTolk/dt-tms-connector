@@ -2,6 +2,15 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- Get a corrected delivery from DigitalTolk. A `translation.ready` callback reopens a finished package. The sync downloads a language again when the adapter shows a new `delivery_id`, also after the language was downloaded, imported or reported. It reports the import with the `delivery_id` of the imported files. After the update, run the database compare for the new column `delivery_id`.
+- A callback that arrives during a sync run is no longer lost. The sync keeps the package open and checks it again in the next run.
+- The Import button refuses a translation that the sync replaced after the page loaded. The editor checks the new translation first.
+- A language that the site downloaded with 0.1.1 and did not report yet finishes as in 0.1.1. A queued import is not lost.
+
 ## [0.1.1] - 2026-11-18
 
 ### Fixed

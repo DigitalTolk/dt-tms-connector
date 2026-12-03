@@ -175,10 +175,14 @@ final class TranslationsController
         $query = $request->getQueryParams();
         $back = $this->uri('detail', ['id' => (int)($query['id'] ?? 0), 'package' => (int)($query['package'] ?? 0)]);
         $package = $this->packages->package((int)($query['package'] ?? 0));
-        $language = $this->packages->language((int)(((array)$request->getParsedBody())['language'] ?? 0));
+        $body = (array)$request->getParsedBody();
+        $language = $this->packages->language((int)($body['language'] ?? 0));
         if ($package === null || !$this->canReadPage((int)$package['page_uid'])
             || $language === null || (int)$language['package'] !== (int)$package['uid'] || $language['state'] !== LanguageState::DOWNLOADED) {
             return $this->fail($back, 'This translation cannot be imported now.');
+        }
+        if ((string)($body['delivery_id'] ?? '') !== (string)$language['delivery_id']) {
+            return $this->fail($back, 'A corrected translation arrived. Check it again before you import it.');
         }
         if (!$this->backendUser()->checkLanguageAccess((int)$language['language_id'])) {
             return $this->fail($back, 'You may not edit this language.');

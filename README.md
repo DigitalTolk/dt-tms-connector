@@ -102,7 +102,7 @@ To update, upload the new ZIP and select "Overwrite". A TYPO3 site that runs wit
 
 ### Callback (optional)
 
-DigitalTolk can call `https://<your site>/dt-tms/callback` when a language is delivered or cancelled. Give DigitalTolk this URL. The extension checks the `X-DT-Signature` header with the connection key, and refuses requests older than 5 minutes. A callback only marks the package for the next sync. Without callbacks, the sync polls every open package at the poll interval.
+DigitalTolk can call `https://<your site>/dt-tms/callback` when a language is delivered or cancelled. Give DigitalTolk this URL. The extension checks the `X-DT-Signature` header with the connection key, and refuses requests older than 5 minutes. A callback only marks the package for the next sync. Without callbacks, the sync polls every open package at the poll interval. If DigitalTolk delivers a corrected translation, the callback reopens the package, and the next sync downloads the language again. Without callbacks, the site does not get a corrected delivery for a finished package.
 
 ## Data sent to DigitalTolk
 
